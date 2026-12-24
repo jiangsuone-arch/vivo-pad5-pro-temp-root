@@ -1,0 +1,135 @@
+import Foundation
+
+// MARK: - 日志
+enum LogLevel: String, Codable {
+    case info, command, stdout, stderr, success, failure, warning
+
+    var symbol: String {
+        switch self {
+        case .info: return "info.circle"
+        case .command: return "chevron.right"
+        case .stdout: return "arrow.right"
+        case .stderr: return "exclamationmark"
+        case .success: return "checkmark.circle.fill"
+        case .failure: return "xmark.circle.fill"
+        case .warning: return "exclamationmark.triangle.fill"
+        }
+    }
+}
+
+struct LogEntry: Identifiable, Codable {
+    let id: UUID
+    let timestamp: Date
+    let level: LogLevel
+    let message: String
+
+    init(level: LogLevel, message: String) {
+        self.id = UUID()
+        self.timestamp = Date()
+        self.level = level
+        self.message = message
+    }
+}
+
+// MARK: - 流程步骤
+enum StepState: String, Codable {
+    case pending, running, success, failed, skipped
+
+    var symbol: String {
+        switch self {
+        case .pending: return "circle"
+        case .running: return "arrow.triangle.2.circlepath"
+        case .success: return "checkmark.circle.fill"
+        case .failed: return "xmark.circle.fill"
+        case .skipped: return "minus.circle"
+        }
+    }
+}
+
+struct FlowStep: Identifiable, Codable, Equatable {
+    let id: String
+    let title: String
+    let detail: String
+    let command: String
+    let requiresUserFile: Bool
+    var state: StepState = .pending
+    var output: String = ""
+}
+
+// 只做命令编排，不内置任何漏洞载荷。命令均为社区公开流程的 adb 片段。
+// 用户需自行准备对应机型的 payload 文件（如 preload.so / ksu_*.ko）。
+let defaultFlow: [FlowStep] = [
+    FlowStep(
+        id: "env",
+        title: "1 · 环境自检",
+        detail: "确认 adb 可用、设备已授权 USB 调试。读取型号、内核版本、安全补丁日期——用于判断漏洞是否覆盖。",
+        command: """
+        adb devices
+        echo "--- 型号 ---"
+        adb shell getprop ro.product.model
+        echo "--- 内核 ---"
+        adb shell uname -r
+        echo "--- 安全补丁 ---"
+        adb shell getprop ro.build.version.security_patch
+        echo "--- SELinux ---"
+        adb shell getenforce
+        """,
+        requiresUserFile: false
+    ),
+    FlowStep(
+        id: "prepare",
+        title: "2 · 前置设置",
+        detail: "开发者选项内需开启 USB 调试、停用 adb 超时、停止限制子进程。此步关闭超时与限制。",
+        command: """
+        adb shell settings put global adb_timeout 0
+        adb shell settings put global package_verifier_enable 0
+        echo "已下发前置设置"
+        """,
+        requiresUserFile: false
+    ),
+    FlowStep(
+        id: "push",
+        title: "3 · 推送载荷",
+        detail: "把你自行准备的 payload（如 preload.so）推送到 /data/local/tmp。下方选择本地文件后自动替换 {{PAYLOAD}}。",
+        command: "adb push {{PAYLOAD}} /data/local/tmp/oldpreload.so",
+        requiresUserFile: true
+    ),
+    FlowStep(
+        id: "trigger",
+        title: "4 · 触发提权",
+        detail: "LD_PRELOAD 方式加载载荷触发漏洞。成功后 KernelSU 管理器会自行弹出。失败多为内核版本不匹配或时序问题。",
+        command: "adb shell \"LD_PRELOAD=/data/local/tmp/oldpreload.so /system/bin/id\"",
+        requiresUserFile: false
+    ),
+    FlowStep(
+        id: "activate",
+        title: "5 · 激活 KernelSU",
+        detail: "载荷注入后通过 late-load 拉起 KernelSU 越狱模式。需设备端已安装 KernelSU/SakiSU 管理器。",
+        command: "adb shell \"su \\$(find /data/app -name libksud.so | grep -E 'me.weishu.kernelsu|com.sakisu' | head -n 1) late-load --allow-shell --package-name me.weishu.kernelsu\"",
+        requiresUserFile: false
+    ),
+    FlowStep(
+        id: "verify",
+        title: "6 · 结果验证",
+        detail: "验证 uid 是否为 0，并查看内核模块是否加载。重启后临时权限会失效，属预期行为。",
+        command: """
+        echo "--- id ---"
+        adb shell id
+        echo "--- 内核模块 ---"
+        adb shell "grep -i -E 'kernelsu|sakisu' /proc/modules || echo '未检测到模块'"
+        """,
+        requiresUserFile: false
+    ),
+]
+
+// MARK: - 设备快照
+struct DeviceSnapshot: Identifiable, Codable {
+    var id = UUID()
+    let capturedAt: Date
+    let raw: String
+
+    init(raw: String) {
+        self.capturedAt = Date()
+        self.raw = raw
+    }
+}

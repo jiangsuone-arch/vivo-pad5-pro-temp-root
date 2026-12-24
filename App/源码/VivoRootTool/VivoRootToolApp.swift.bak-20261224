@@ -1,0 +1,17 @@
+import SwiftUI
+
+@main
+struct VivoRootToolApp: App {
+    @StateObject private var engine = CommandEngine()
+
+    var body: some Scene {
+        WindowGroup {
+            ContentView()
+                .environmentObject(engine)
+                .frame(minWidth: 980, minHeight: 680)
+        }
+        .commands {
+            CommandGroup(replacing: .newItem) { }
+        }
+    }
+}

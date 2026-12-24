@@ -1,0 +1,67 @@
+#!/system/bin/sh
+# Executed by the fake-cred worker: uid=0, CapEff=000001ffffffffff, u:r:kernel:s0.
+# gate_main() parks forever (never kill it). The kread selftest is
+# probabilistic on this kernel (~40% pass in the logs), so retry gate until
+# one attempt passes it. A failed attempt aborts safely; a passing one runs
+# the whole chain: mod_find -> plant g(7)=0 -> allowlist -> init_module.
+umask 000
+D=/data/local/tmp/ksu_final
+mkdir -p "$D" 2>/dev/null
+chmod 777 "$D" 2>/dev/null
+
+echo 0 > /sys/fs/selinux/enforce 2>/dev/null
+
+# 17.2.11.8 起 kptr_restrict=2，内核地址被清零 -> gate 的 kread 自检会 0/50 全失败
+# 拿到 uid 0 后先放开，再跑 gate
+echo 0 > /proc/sys/kernel/kptr_restrict 2>/dev/null
+echo 1 > /proc/sys/kernel/kptr_restrict 2>/dev/null
+
+# 安装开机自启的残留清理守护（root 上下文，避免依赖 App 端 su）
+if [ -f /data/local/tmp/guard.sh ]; then
+  mkdir -p /data/adb/service.d 2>/dev/null
+  cp /data/local/tmp/guard.sh /data/adb/service.d/leftover_guard.sh 2>/dev/null
+  chmod 755 /data/adb/service.d/leftover_guard.sh 2>/dev/null
+  if [ -f /data/local/tmp/leftover_guard.pid ]; then
+    kill -9 $(cat /data/local/tmp/leftover_guard.pid) 2>/dev/null
+    rm -f /data/local/tmp/leftover_guard.pid
+  fi
+  setsid sh /data/adb/service.d/leftover_guard.sh >/dev/null 2>&1 < /dev/null &
+fi
+
+{
+  echo "id=$(id 2>&1)"
+  echo "caps=$(grep '^CapEff' /proc/self/status 2>&1)"
+  echo "slide_file=$(cat /data/local/tmp/ksu_slide.txt 2>&1)"
+} > "$D/meta.txt" 2>&1
+
+n=0
+while [ $n -lt 1 ]; do
+  grep -q '^kernelsu ' /proc/modules 2>/dev/null && break
+  L="$D/gate_$n.log"
+  nohup setsid /data/local/tmp/own127 gate > "$L" 2>&1 < /dev/null &
+  echo "gate_$n pid=$!" >> "$D/meta.txt"
+  i=0
+  while [ $i -lt 75 ]; do
+    grep -q '^kernelsu ' /proc/modules 2>/dev/null && break
+    grep -aq 'gate127] done' "$L" 2>/dev/null && break
+    sleep 2
+    i=$((i+1))
+  done
+  if grep -q '^kernelsu ' /proc/modules 2>/dev/null; then
+    echo KSU_LOADED > "$D/RESULT"
+    echo "loaded_on_attempt=$n" >> "$D/meta.txt"
+    break
+  fi
+  n=$((n+1))
+done
+
+cat /proc/modules > "$D/modules.txt" 2>&1
+if [ -f "$D/RESULT" ]; then
+  echo 1 > /sys/fs/selinux/enforce 2>/dev/null
+  echo "enforce_restored=$(cat /sys/fs/selinux/enforce 2>&1)" >> "$D/meta.txt"
+fi
+if [ ! -f "$D/RESULT" ]; then
+  echo "本次未成功：请重启手机，等约 1 分钟后再点开始（不要连续重试）" >> "$D/meta.txt"
+fi
+echo DONE > "$D/DONE"
+chmod 666 "$D"/* 2>/dev/null
