@@ -4,6 +4,8 @@ macOS 上的命令编排 App + 对应机型的 KernelSU LKM 提权载荷包。Ap
 
 > 仅用于自有设备的研究/学习。提权属于临时性质，重启即失效；操作前请备份数据。
 
+**目录**：[1. 本机适配信息](#1-本机适配信息实测) · [2. KernelSU 版本信息](#2-kernelsu-版本信息关键) · [3. Releases 内容](#3-releases-内容) · [4. 使用步骤](#4-使用步骤) · [5. 注意事项](#5-注意事项--已知坑) · [6. 符号表可复现性](#6-符号表可复现性)
+
 ---
 
 ## 1. 本机适配信息（实测）
@@ -18,6 +20,7 @@ macOS 上的命令编排 App + 对应机型的 KernelSU LKM 提权载荷包。Ap
 | 内核 commit | `d489d4ad2a70`（简称 **d489**） |
 | 安全补丁 | 2026-11-01 |
 | 提权方式 | CVE-2026-98260（POSIX CPU timer UAF）→ own127 fake 链 → KernelSU LKM handoff |
+| KernelSU 版本 | 见 [§2 KernelSU 版本信息](#2-kernelsu-版本信息关键) |
 | 载荷目录 | `DPD2429_17.2.13.1_d489` |
 | root 有效性 | **临时 root，重启失效**；一次开机只能尝试一次（脚本用 `boot_id` 锁） |
 
@@ -37,10 +40,12 @@ kernelsu 180224 0 - Live (O)
 | 加载模式 | **LKM（Loadable Kernel Module）越狱模式**，late_load |
 | 内核模块 | `kernelsu_patched.ko` |
 | 内核侧 `ksud debug info` | `version: 32680` / `uapi_version: 7` / `lkm: true` / `late_load: true` |
-| **KernelSU Manager** | **v3.3.2 (32767-7)** — 必须这个版本 |
+| **KernelSU Manager** | **[v3.3.2 (32767-7)](https://github.com/tiann/KernelSU/releases/tag/v3.3.2)** — 必须这个版本（[直接下载 APK](https://github.com/tiann/KernelSU/releases/download/v3.3.2/KernelSU_v3.3.2_32767-release.apk)） |
 | UAPI | **7** |
 
-**别装错 Manager：** v3.3.1 (32680-5, UAPI 5) 会提示「需要更新管理器」，且底部导航 / 超级用户 / 模块 / 设置整条消失（KernelSU issue #4016，`isFullFeatured=false`）。装完 3.3.2 后若显示「未安装」，强制停止 KernelSU 再打开即可恢复「工作中 [越狱模式]」。不要点 3.3.1 的降级。
+> 版本引用：[KernelSU 官方 Releases](https://github.com/tiann/KernelSU/releases) ｜ [v3.3.2 发布页](https://github.com/tiann/KernelSU/releases/tag/v3.3.2) ｜ [KernelSU issue #4016](https://github.com/tiann/KernelSU/issues/4016)
+
+**别装错 Manager：** v3.3.1 (32680-5, UAPI 5) 会提示「需要更新管理器」，且底部导航 / 超级用户 / 模块 / 设置整条消失（[issue #4016](https://github.com/tiann/KernelSU/issues/4016)，`isFullFeatured=false`）。装完 3.3.2 后若显示「未安装」，强制停止 KernelSU 再打开即可恢复「工作中 [越狱模式]」。不要点 3.3.1 的降级。
 
 ---
 
