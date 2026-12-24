@@ -48,7 +48,7 @@ kernelsu 180224 0 - Live (O)
 
 | 文件 | 说明 |
 |---|---|
-| `vivo临时root.dmg` | macOS 应用（设置 → 关于里带本项目 GitHub 地址），macOS 13+，arm64，ad-hoc 签名 |
+| `vivo-temp-root.dmg` | macOS 应用「vivo临时root」（设置 → 关于里带本项目 GitHub 地址），macOS 13+，arm64，ad-hoc 签名 |
 | `DPD2429_17.2.13.1_d489.zip` | 13 个文件的提权载荷包，仅对应 17.2.13.1 / d489 内核 |
 
 载荷包清单：`new127_run.sh`、`own127`、`ic-syms.txt`、`kernelsu_patched.ko`、`ksud331`、`ksu_handoff.sh`、`ksu_stage.sh`、`ic_finish.sh`、`ic_mgr.sh`、`guard.sh`、`dk`、`preload.so`、`ic-syms-boot-derived.txt`、`README.md`。
