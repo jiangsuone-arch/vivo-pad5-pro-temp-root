@@ -62,7 +62,7 @@ let defaultFlow: [FlowStep] = [
     FlowStep(
         id: "env",
         title: "1 · 环境自检",
-        detail: "确认 adb 可用、设备已授权 USB 调试。确认型号 PA2573、内核为 d489d4ad2a70 (17.2.13.1) 再继续。",
+        detail: "确认 adb 可用、USB 调试已授权；型号 PA2573、内核 g817ec2b044e8 (17.2.14.1)。内核不匹配会被拒绝。",
         command: """
         adb devices
         echo "--- 型号 ---"
@@ -73,16 +73,22 @@ let defaultFlow: [FlowStep] = [
         adb shell getprop ro.build.version.security_patch
         echo "--- SELinux ---"
         adb shell getenforce
+        K=$(adb shell uname -r)
+        case "$K" in
+          *g817ec2b044e8*) echo "KERNEL_OK" ;;
+          *) echo "WRONG_KERNEL: $K"; exit 1 ;;
+        esac
         """,
         requiresUserFile: false
     ),
     FlowStep(
         id: "prepare",
         title: "2 · 前置设置",
-        detail: "关闭 adb 超时与安装校验。保持屏幕常亮，整套流程过程中不要锁屏/操作平板。",
+        detail: "关闭 adb 超时与安装校验，清掉旧端口转发。保持屏幕常亮，整套流程过程中不要锁屏/操作平板。",
         command: """
         adb shell settings put global adb_timeout 0
         adb shell settings put global package_verifier_enable 0
+        adb forward --remove tcp:14444 >/dev/null 2>&1 || true
         echo "已下发前置设置"
         """,
         requiresUserFile: false
@@ -90,42 +96,43 @@ let defaultFlow: [FlowStep] = [
     FlowStep(
         id: "push",
         title: "3 · 推送载荷",
-        detail: "推送 17.2.13.1 (d489) 的载荷包：own127 利用程序、由 boot_a.img 生成的 ic-syms.txt、KernelSU 模块和 handoff 脚本。",
+        detail: "推送 17.2.14.1 (g817ec2b) 的 CVE-2026-143466 载荷：uar143466 利用程序、root payload、gate loader 和 mac_17214.py。",
         command: """
         adb push "{{PAYLOAD}}/." /data/local/tmp/
-        adb shell 'cd /data/local/tmp && chmod 755 own127 dk guard.sh ksu_stage.sh ksu_handoff.sh new127_run.sh ic_finish.sh ic_mgr.sh ksud331'
-        adb shell 'cd /data/local/tmp && chmod 644 kernelsu_patched.ko ic-syms.txt preload.so'
-        adb shell 'cd /data/local/tmp && cp -f ksud331 ksud && chmod 755 ksud'
+        adb shell 'cd /data/local/tmp && chmod 755 cve143466_x cve143466_p exploit-vivo301'
+        adb shell 'ls -la /data/local/tmp/cve143466_x /data/local/tmp/cve143466_p /data/local/tmp/exploit-vivo301'
         """,
         requiresUserFile: true
     ),
     FlowStep(
         id: "trigger",
-        title: "4 · 触发提权（CVE-2026-98260）",
-        detail: "运行 own127 fake 链：利用 POSIX CPU timer UAF 拿到临时 root，并完成 KernelSU handoff。约 1–5 分钟，一次开机只能试一次。",
+        title: "4 · 触发提权（CVE-2026-143466）",
+        detail: "CVE-2026-143466（IPv6 socket UAF）。等开机满 60 秒后启动 cve143466_x，等 PWN_SUCCESS 后会在 127.0.0.1:14444 开一个 root shell。约 1–3 分钟；一次开机只能试一次。",
         command: """
-        adb shell 'cd /data/local/tmp && sh new127_run.sh'
+        python3 "{{PAYLOAD}}/mac_17214.py" exploit "{{ADB}}"
         """,
         requiresUserFile: false
     ),
     FlowStep(
         id: "activate",
-        title: "5 · 确认 KernelSU 已加载",
-        detail: "确认内核模块 kernelsu 已经 Live。own127 链在步骤 4 内已完成加载，这里只做确认。",
+        title: "5 · 加载 KernelSU（gate loader）",
+        detail: "通过 127.0.0.1:14444 的 root shell 运行 gate loader，加载官方 KernelSU 3.3.2 (uapi 7) 模块。约 40 秒；之后确认 kernelsu Live 且 su -c id = uid 0。",
         command: """
-        adb shell 'grep -q "^kernelsu " /proc/modules && echo KERNELSU_LIVE || { echo KERNELSU_NOT_LOADED; exit 1; }'
+        python3 "{{PAYLOAD}}/mac_17214.py" handoff "{{ADB}}"
         """,
         requiresUserFile: false
     ),
     FlowStep(
         id: "verify",
         title: "6 · 结果验证",
-        detail: "验证 su 是否可用、uid 是否为 0，并查看内核模块。重启后临时权限会失效，属预期行为。",
+        detail: "验证 su 是否可用、uid 是否为 0，并查看 KernelSU 与内核模块。重启后临时权限会失效，属预期行为。",
         command: """
         echo "--- id ---"
         adb shell 'su -c id'
+        echo "--- KernelSU info ---"
+        adb shell 'su -c "/data/adb/ksud debug info"'
         echo "--- 内核模块 ---"
-        adb shell 'grep -i -E "kernelsu|sakisu" /proc/modules || echo "未检测到模块"'
+        adb shell 'grep -i kernelsu /proc/modules'
         """,
         requiresUserFile: false
     )

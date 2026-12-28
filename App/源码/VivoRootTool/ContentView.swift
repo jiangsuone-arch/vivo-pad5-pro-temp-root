@@ -365,18 +365,6 @@ struct SettingsView: View {
                 LabeledContent("风险") {
                     Text("临时权限重启失效；可能内核崩溃/重启；仅用于自有设备")
                 }
-                LabeledContent("GitHub 项目") {
-                    Link("github.com/jiangsuone-arch/vivo-pad5-pro-temp-root",
-                         destination: URL(string: "https://github.com/jiangsuone-arch/vivo-pad5-pro-temp-root")!)
-                        .font(.system(size: 11, design: .monospaced))
-                        .textSelection(.enabled)
-                }
-                LabeledContent("适配机型") {
-                    Text("vivo Pad5 Pro · PA2573 / DPD2429 · 17.2.13.1 (d489)")
-                }
-                LabeledContent("KernelSU") {
-                    Text("LKM 越狱模式 · Manager v3.3.2 (32767-7) · UAPI 7")
-                }
             }
         }
         .formStyle(.grouped)
