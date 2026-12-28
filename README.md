@@ -62,7 +62,7 @@ SELinux: Enforcing
 
 当前载荷清单：`cve143466_x`、`cve143466_p`、`exploit-vivo301`、`kernelsu_new_32767.ko`、`loader.base`、`mac_17214.py`、`start_uar.sh`、`build_loader.py`、`SHA256SUMS`、`README.md`。
 
-> 注意：截至本次更新，Releases 里已有的 `vivo-temp-root.dmg` 与 `DPD2429_17.2.13.1_d489.zip` 仍对应 v1.0.0 / 17.2.13.1。17.2.14.1 请直接使用本仓库的 v1.1 源码编译 App + 上述 143466 载荷目录。
+**发布物**：[v1.1.0 Release](https://github.com/jiangsuone-arch/vivo-pad5-pro-temp-root/releases/tag/v1.1.0) 提供 `vivo-temp-root.dmg`（App v1.1）与 `DPD2429_17.2.14.1_g817ec2b_143466.zip`；旧 [v1.0.0 Release](https://github.com/jiangsuone-arch/vivo-pad5-pro-temp-root/releases/tag/v1.0.0) 的 `vivo-temp-root.dmg` / `DPD2429_17.2.13.1_d489.zip` 仅对应 17.2.13.1 / d489，禁止用于 17.2.14.1。
 
 **第三方许可**：`cve143466_x` / `cve143466_p` / `loader.base` 基于 [NanalyCollins/cve-2026-143466-sukisu-nova](https://github.com/NanalyCollins/cve-2026-143466-sukisu-nova) v1.1.1 的 g817 适配资产，遵循 **AGPL-3.0**；见 `THIRD_PARTY_NOTICES.md` 与 `LICENSE_NanalyCollins_AGPL3.txt`。
 
@@ -70,8 +70,8 @@ SELinux: Enforcing
 
 ## 4. 使用步骤
 
-1. 用 Xcode 编译 `App/源码/VivoRootTool.xcodeproj` 得到 `vivo临时root.app` v1.1（或等待对应新 Release），拖进「应用程序」。
-2. 确认 `Payloads/DPD2429_17.2.14.1_g817ec2b_143466/` 在固定目录（不要放在带空格/中文的特殊路径）。
+1. 安装 [v1.1.0 Release](https://github.com/jiangsuone-arch/vivo-pad5-pro-temp-root/releases/tag/v1.1.0) 的 `vivo-temp-root.dmg`（App v1.1），拖进「应用程序」；也可自行用 Xcode 编译 `App/源码/VivoRootTool.xcodeproj`。
+2. 解压 `DPD2429_17.2.14.1_g817ec2b_143466.zip` 到固定目录（不要放在带空格/中文的特殊路径）。
 3. 平板开启 USB 调试并授权电脑；确认 `adb` 可用（设置 → 路径 → 填绝对路径，如 `/opt/homebrew/bin/adb`）。
 4. 打开 App →「提权流程」→「载荷文件 / 选择…」选中上述载荷目录。
 5. 点「顺序执行全部」，6 步流程约 1 分钟；执行期间保持屏幕常亮、不要锁屏或操作平板。
